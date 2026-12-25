@@ -3,6 +3,11 @@ import type { FloorInfo } from '../../shared/protocol.js';
 import type { FloorLike } from '../connectors.js';
 import type { OpenFoxClient, OpenFoxProject } from './client.js';
 
+/** OpenFox's API says `isStarred`; older payloads said `starred`. */
+function isStarred(p: OpenFoxProject): boolean {
+  return Boolean(p.isStarred ?? p.starred);
+}
+
 export class OpenFoxFloorProvider {
   private client: OpenFoxClient;
   private projectMap: Map<string, OpenFoxProject> = new Map();
@@ -16,8 +21,8 @@ export class OpenFoxFloorProvider {
     this.projectMap.clear();
 
     const sorted = [...projects].sort((a, b) => {
-      const aStar = Boolean(a.starred);
-      const bStar = Boolean(b.starred);
+      const aStar = isStarred(a);
+      const bStar = isStarred(b);
       if (aStar && !bStar) return -1;
       if (!aStar && bStar) return 1;
       return a.name.localeCompare(b.name);
@@ -48,8 +53,8 @@ export class OpenFoxFloorProvider {
     return [...floors].sort((a, b) => {
       const pA = this.projectMap.get(a.id);
       const pB = this.projectMap.get(b.id);
-      const aStar = Boolean(pA?.starred);
-      const bStar = Boolean(pB?.starred);
+      const aStar = Boolean(pA && isStarred(pA));
+      const bStar = Boolean(pB && isStarred(pB));
       if (aStar && !bStar) return -1;
       if (!aStar && bStar) return 1;
       return a.name.localeCompare(b.name);

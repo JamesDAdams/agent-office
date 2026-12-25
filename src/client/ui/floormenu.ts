@@ -71,8 +71,8 @@ export function toggleFloorMenu(anchor: HTMLElement, opts: FloorMenuOptions): vo
       close();
       opts.elevator();
     });
-    // Top floor first, the way a building's directory reads, and the roof over them.
-    const items = floors.map((f, i) => item(f, i, here)).reverse();
+    // In the same order as OpenFox's project list (favorites first, then alphabetical), the roof over them.
+    const items = floors.map((f, i) => item(f, i, here));
     const onRoof = store.floor === ROOF;
     const people = [...store.peers.values()].filter((p) => p.floor === ROOF).length;
     const roof = h(

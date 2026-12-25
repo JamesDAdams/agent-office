@@ -59,6 +59,34 @@ test('OpenFox projects become floors, starred first', async () => {
   }
 });
 
+test('OpenFox projects sort like its own dropdown: favorites first (isStarred), then alphabetical', async () => {
+  const fake = await fakeOpenFox({
+    'GET /api/projects': {
+      projects: [
+        { id: 'a', name: 'Stuart', workdir: '/code/Stuart', isStarred: false },
+        { id: 'b', name: 'zendure-cloudless', workdir: '/code/zendure-cloudless', isStarred: false },
+        { id: 'c', name: 'openfox-multiprojet', workdir: '/code/openfox-multiprojet', isStarred: true },
+        { id: 'd', name: 'GpatFlutter', workdir: '/code/GpatFlutter', isStarred: true },
+        { id: 'e', name: 'bumper', workdir: '/code/bumper', isStarred: false },
+      ],
+    },
+  });
+  process.env.OPENFOX_PORT = String(fake.port);
+  process.env.OPENFOX_TOKEN = 'tok';
+  try {
+    const openfox = createOpenFox();
+    const floors = await openfox.floors.listFloors();
+    assert.deepEqual(
+      floors.map((f) => f.name),
+      ['GpatFlutter', 'openfox-multiprojet', 'bumper', 'Stuart', 'zendure-cloudless'],
+    );
+  } finally {
+    delete process.env.OPENFOX_PORT;
+    delete process.env.OPENFOX_TOKEN;
+    await fake.close();
+  }
+});
+
 test('OpenFox tasks map to issues', async () => {
   const fake = await fakeOpenFox({
     'GET /api/projects/p1/tasks': {

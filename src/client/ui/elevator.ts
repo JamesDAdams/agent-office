@@ -219,7 +219,7 @@ export function openElevator(opts: ElevatorOptions): void {
     const built = floors.some((f) => !f.cloning);
     floorsEl.replaceChildren(
       ...(built ? [roofButton()] : []),
-      ...(floors.length ? floors.map(floorRow).reverse() : [h('p.empty', {}, 'No floors yet.')]),
+      ...(floors.length ? floors.map(floorRow) : [h('p.empty', {}, 'No floors yet.')]),
       ...(built ? [garageButton()] : []),
     );
   };

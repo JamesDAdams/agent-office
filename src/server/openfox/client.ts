@@ -5,6 +5,7 @@ export interface OpenFoxProject {
   name: string;
   workdir: string;
   starred?: boolean;
+  isStarred?: boolean;
   createdAt?: string;
   activeSessionId?: string;
 }
