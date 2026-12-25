@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { Maps } from '../src/server/maps.js';
@@ -225,6 +225,42 @@ test('Maps.openFolder creates maps directory if it does not exist', () => {
     assert.equal(existsSync(maps.folder), false);
     maps.openFolder();
     assert.equal(existsSync(maps.folder), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Maps.moveProp writes a moved prop into the picked map’s JSON file and reloads it', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'maps-move-'));
+  try {
+    mkdirSync(path.join(dir, 'maps'));
+    const file = path.join(dir, 'maps', 'mine.json');
+    const json = { id: 'my-hall', name: 'My hall', extends: 'castle', props: [{ kind: 'pillar', x: 1, z: 2 }, { kind: 'candles', x: -2, z: 3, rotY: 0.5 }] };
+    writeFileSync(file, JSON.stringify(json, null, 2));
+    const maps = new Maps(dir);
+    assert.equal(maps.set('my-hall', 'me'), true);
+    assert.equal(maps.moveProp(0, { x: 4.5, z: 5.5 }), undefined);
+    const after = JSON.parse(readFileSync(file, 'utf8')) as { props: { x: number; z: number; kind: string }[]; extends: string; name: string };
+    assert.equal(after.props[0]?.x, 4.5);
+    assert.equal(after.props[0]?.z, 5.5);
+    assert.equal(after.extends, 'castle');
+    assert.equal(after.name, 'My hall');
+    // Reloaded at once: where everything is follows the file.
+    assert.deepEqual(maps.plan().config?.props?.[0], { kind: 'pillar', x: 4.5, z: 5.5 });
+    // Out of the hall or past the list: refused with why, and nothing written.
+    assert.match(maps.moveProp(0, { x: 999, z: 2 }) ?? '', /outside the hall/);
+    assert.match(maps.moveProp(9, { x: 1, z: 2 }) ?? '', /in the map file/i);
+    assert.equal((JSON.parse(readFileSync(file, 'utf8')) as { props: { x: number }[] }).props[0]?.x, 4.5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Maps.moveProp refuses a map that is built into the office', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'maps-move-'));
+  try {
+    const maps = new Maps(dir);
+    assert.match(maps.moveProp(0, { x: 1, z: 2 }) ?? '', /built into the office/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
