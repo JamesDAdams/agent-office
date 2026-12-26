@@ -10,6 +10,14 @@ import { store } from '../../state';
 import { h, modalOpen, toast } from '../../ui/dom';
 import { clampToHall, screenMove, turned, type Bounds2 } from './geometry';
 
+/** The arrow keys: one 5 cm step of the picked item each, along the hall's x and z. */
+const NUDGE: Readonly<Record<string, [number, number]>> = {
+  ArrowLeft: [-0.05, 0],
+  ArrowRight: [0.05, 0],
+  ArrowUp: [0, -0.05],
+  ArrowDown: [0, 0.05],
+};
+
 /** Whether the map everyone's on is one of the office's own JSON cards (the built-ins can't be edited). */
 export function ownMap(map: { pick: string; custom: { config?: { id: string }; error?: string }[] } = store.map): boolean {
   return map.custom.some((m) => m.config?.id === map.pick && !m.error);
@@ -22,6 +30,19 @@ export function installMapEdit(ctx: Ctx) {
 
   let active = false;
   let hover = -1;
+  /** The bright box round the item under the mouse (or the one you picked), so you can see what you'll move. */
+  const outline = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#ffd166'));
+  outline.visible = false;
+  const outlineMat = outline.material as THREE.LineBasicMaterial;
+  outlineMat.depthTest = false;
+  outlineMat.transparent = true;
+  outlineMat.opacity = 0.95;
+  ctx.scene.add(outline);
+  /** A dim box round every item the map has, so you know what's there to move from any angle. */
+  const all = new THREE.Group();
+  all.visible = false;
+  ctx.scene.add(all);
+  const dimMat = new THREE.LineBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.4, depthTest: false });
   let selected = -1;
   interface Drag {
     index: number;
@@ -86,6 +107,40 @@ export function installMapEdit(ctx: Ctx) {
   const meshesOf = (index: number): THREE.Object3D[] =>
     (group()?.children ?? []).filter((o) => o.userData.propIndex === index);
 
+  /** Boxes the item `index` under the pointer (or picked) so you can see what you're about to move. */
+  /** A box round each of the map's items, rebuilt whenever the props change. */
+  function rebuildAll(): void {
+    all.clear();
+    const g = group();
+    if (!g) return;
+    const seen = new Set<number>();
+    for (const child of g.children) {
+      const index = child.userData.propIndex;
+      if (typeof index !== 'number' || seen.has(index)) continue;
+      seen.add(index);
+      const box = new THREE.Box3();
+      for (const m of meshesOf(index)) box.expandByObject(m);
+      if (box.isEmpty()) continue;
+      const helper = new THREE.Box3Helper(box, new THREE.Color('#ffd166'));
+      (helper.material as THREE.LineBasicMaterial).dispose();
+      helper.material = dimMat;
+      helper.raycast = () => {};
+      all.add(helper);
+    }
+  }
+
+  function showOutline(index: number): void {
+    const meshes = index >= 0 ? meshesOf(index) : [];
+    if (!active || !meshes.length) {
+      outline.visible = false;
+      return;
+    }
+    outline.box.setFromObject(group()!);
+    outline.box.makeEmpty();
+    for (const m of meshes) outline.box.expandByObject(m);
+    outline.visible = true;
+  }
+
   function send(index: number, p: { y?: number }, x: number, z: number, rotY: number): void {
     ctx.net.send({
       t: 'map.prop.move',
@@ -115,6 +170,7 @@ export function installMapEdit(ctx: Ctx) {
     const fov = (camera.fov * Math.PI) / 180;
     const scale = (2 * dist * Math.tan(fov / 2)) / Math.max(1, canvas.clientHeight);
     const { right, fwd } = axes();
+    showOutline(index);
     dragging = {
       index,
       startX: p.x,
@@ -136,6 +192,7 @@ export function installMapEdit(ctx: Ctx) {
     if (!dragging) {
       hover = pick(e);
       canvas.style.cursor = hover >= 0 ? 'grab' : '';
+      showOutline(selected >= 0 ? selected : hover);
       return;
     }
     const move = screenMove(e.clientX - dragging.atX, e.clientY - dragging.atY, dragging.right, dragging.fwd, dragging.scale);
@@ -146,6 +203,7 @@ export function installMapEdit(ctx: Ctx) {
       m.obj.position.x = m.x + dragging.dx;
       m.obj.position.z = m.z + dragging.dz;
     }
+    showOutline(dragging.index);
   }
 
   function onUp(): void {
@@ -157,9 +215,42 @@ export function installMapEdit(ctx: Ctx) {
     selected = d.index;
     const p = props()[d.index];
     if (!p) return;
+    showOutline(d.index);
     send(d.index, p, d.startX + d.dx, d.startZ + d.dz, p.rotY ?? 0);
   }
 
+  /** Right-drag in edit mode turns the view, so you can reach an item that's behind you. */
+  let looking: { x: number; y: number } | null = null;
+
+  function onLookDown(e: PointerEvent): void {
+    if (!active || e.button !== 2) return;
+    e.preventDefault();
+    looking = { x: e.clientX, y: e.clientY };
+    canvas.style.cursor = 'move';
+  }
+
+  function onLookMove(e: PointerEvent): void {
+    if (!looking) return;
+    const dx = e.clientX - looking.x;
+    const dy = e.clientY - looking.y;
+    looking = { x: e.clientX, y: e.clientY };
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y -= dx * 0.005;
+    camera.rotation.x = Math.max(-1.45, Math.min(1.45, camera.rotation.x - dy * 0.005));
+  }
+
+  function onLookUp(): void {
+    if (!looking) return;
+    looking = null;
+    canvas.style.cursor = hover >= 0 ? 'grab' : '';
+  }
+
+  canvas.addEventListener('contextmenu', (e) => {
+    if (active) e.preventDefault();
+  });
+  canvas.addEventListener('pointerdown', onLookDown);
+  window.addEventListener('pointermove', onLookMove);
+  window.addEventListener('pointerup', onLookUp);
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
@@ -183,6 +274,10 @@ export function installMapEdit(ctx: Ctx) {
     player.clearKeys();
     player.unlock();
     canvas.style.cursor = 'grab';
+    rebuildAll();
+    all.visible = true;
+    showOutline(-1);
+    toast('🖱️ Yellow boxes are the map’s items: point at one and drag it. Right-drag looks around, Q/E turns, Esc when done', 'info');
     ctx.hint.invalidate();
   }
 
@@ -192,9 +287,21 @@ export function installMapEdit(ctx: Ctx) {
     hover = -1;
     selected = -1;
     dragging = null;
+    outline.visible = false;
+    all.visible = false;
     canvas.style.cursor = '';
     player.enabled = !modalOpen();
     ctx.hint.invalidate();
+  }
+
+  /** A step with the arrow keys: moves the picked (or hovered) item 5 cm across the hall. */
+  function nudge(dx: number, dz: number): void {
+    const index = selected >= 0 ? selected : hover;
+    const p = props()[index];
+    if (!p) return;
+    const dest = clampToHall({ x: p.x, z: p.z }, { x: dx, z: dz }, bounds());
+    showOutline(index);
+    send(index, p, dest.x, dest.z, p.rotY ?? 0);
   }
 
   function turn(dir: number): void {
@@ -219,6 +326,12 @@ export function installMapEdit(ctx: Ctx) {
         turn(e.code === 'KeyE' ? 1 : -1);
         return true;
       }
+      const step = NUDGE[e.code];
+      if (step) {
+        e.preventDefault();
+        nudge(step[0], step[1]);
+        return true;
+      }
       return false;
     },
     hint: (el) => {
@@ -226,9 +339,11 @@ export function installMapEdit(ctx: Ctx) {
       const index = selected >= 0 ? selected : hover;
       const p = props()[index];
       ctx.hint.draw(el, `mapedit|${index}|${p?.kind ?? ''}|${dragging ? 'drag' : ''}`, () => [
-        h('span.title', {}, p ? `🖱️ ${p.kind}${p.name ? ` ${p.name}` : ''}` : '🖱️ Move items'),
-        h('span', {}, hintKey('Drag', 'Move')),
+        h('span.title', {}, p ? `🖱️ ${p.kind}${p.name ? ` ${p.name}` : ''}` : '🖱️ Move items: point at one'),
+        hintKey('Drag', 'Move'),
+        hintKey('↑↓←→', 'Nudge'),
         hintKey('Q/E', 'Turn'),
+        hintKey('Right-drag', 'Look'),
         hintKey('Esc', 'Done'),
       ]);
     },

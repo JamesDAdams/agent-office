@@ -31,7 +31,7 @@ A long pressurised deck in orbit: white hull panels and dark plating, ribs overh
 
 ## Moving items
 
-On a map of your own, press **Y** (or **☰ → 🖱️ Move map items**): drag any of the map's items (walls, signs, boards, doors, tables…) across the floor, **Q** / **E** turn the one you picked, **Esc** finishes. Every move is written straight into that map's JSON file under `.agent-office/maps/`, so everyone gets it at once. The office and the built-in castle / station have no file to write and can't be moved this way — copy one into the folder first (below). A map that only extends another keeps its parent's items list: copy the whole map to move its items.
+On a map of your own, press **Y** (or **☰ → 🖱️ Move map items**): point at any of the map's items (walls, signs, boards, doors, tables…): a yellow box marks the one under the mouse. Drag it across the floor, the arrow keys nudge it 5 cm a press, **Q** / **E** turn it, **Esc** finishes. Every move is written straight into that map's JSON file under `.agent-office/maps/`, so everyone gets it at once. The office and the built-in castle / station have no file to write and can't be moved this way — copy one into the folder first (below). A map that only extends another keeps its parent's items list: copy the whole map to move its items.
 
 ## Maps of your own
 
