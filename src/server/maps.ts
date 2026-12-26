@@ -76,57 +76,6 @@ export class Maps {
     return true;
   }
 
-  /**
-   * Moves (or turns) a prop of the map everyone's on, in that map's own JSON file (never a built-in
-   * or the office: they have no file to write). Writes the file and reads the folder again, so every
-   * browser gets the moved prop at once; puts the file back as it was if what it wrote won't load.
-   * Returns why not, or undefined when it went in.
-   */
-  moveProp(index: number, patch: { x: number; z: number; y?: number; rotY?: number }): string | undefined {
-    const pick = this.pick();
-    const mine = this.custom.find((m) => m.config?.id === pick);
-    if (!mine) return 'Only a map of your own can be edited: this one is built into the office';
-    const file = path.join(this.dir, mine.file);
-    let text: string;
-    try {
-      text = readFileSync(file, 'utf8');
-    } catch (e) {
-      return `The map file can't be read (${(e as Error).message})`;
-    }
-    let json: { props?: Record<string, unknown>[] };
-    try {
-      json = JSON.parse(text) as typeof json;
-    } catch (e) {
-      return `The map file isn't valid JSON (${(e as Error).message})`;
-    }
-    if (!Array.isArray(json.props) || !Number.isInteger(index) || index < 0 || index >= json.props.length) {
-      return 'That item isn’t in the map file (a map that extends another keeps its own list: copy the whole map to edit it)';
-    }
-    const prop = json.props[index]!;
-    prop.x = patch.x;
-    prop.z = patch.z;
-    if (patch.y !== undefined) prop.y = patch.y;
-    if (patch.rotY !== undefined) prop.rotY = patch.rotY;
-    try {
-      // Same shape the file already had: two spaces, one prop per line for props keeps diffs readable.
-      writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
-    } catch (e) {
-      return `Couldn't write the map file (${(e as Error).message})`;
-    }
-    this.reload();
-    const after = this.custom.find((m) => m.file === mine.file);
-    if (after?.error || this.pick() !== pick) {
-      try {
-        writeFileSync(file, text);
-      } catch {
-        // nothing more to do
-      }
-      this.reload();
-      return after?.error ?? 'That move puts something outside the map, or in the way';
-    }
-    return undefined;
-  }
-
   /** Reads the custom maps again; true if anything in the folder changed. */
   reload(): boolean {
     let names: string[] = [];

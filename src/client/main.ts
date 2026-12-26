@@ -56,7 +56,6 @@ import { installRooftop } from './features/rooftop';
 import { installSeating } from './features/seating';
 import { installSmoke } from './features/smoke';
 import { installLamplight } from './features/lamplight';
-import { installMapEdit } from './features/mapedit';
 import { installTelescope } from './features/telescope';
 import { installTv } from './features/tv';
 import { installVoice } from './features/voice';
@@ -155,7 +154,6 @@ parts.bar = installBar(ctx, { roof: parts.rooftop.roof, djAt: parts.rooftop.djAt
 parts.coffee = installCoffee(ctx);
 parts.smoking = installSmoke(ctx);
 installLamplight(ctx, parts);
-parts.mapedit = installMapEdit(ctx);
 parts.hoops = installBasketball(ctx, { remotes: parts.peers.remotes, reach });
 parts.cards = installCarrying(ctx, {
   hold: (card) => void (core.carrying = card),

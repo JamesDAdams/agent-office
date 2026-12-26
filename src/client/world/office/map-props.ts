@@ -6,7 +6,6 @@ import { mesh, roundedBox, textPlane, toon } from '../toon';
 import type { Collider, Interactable } from '../types';
 import type { Door } from './shell';
 import type { Fixture } from './fixture';
-import type { NightParts } from '../outside';
 import { GLASS, PALETTE, box } from './materials';
 import { pendant, wallBoard } from './props';
 
@@ -20,8 +19,6 @@ export interface MapPropsView {
   signs: THREE.Mesh[];
   boards: THREE.Mesh[];
   customBoards: Map<string, THREE.Mesh[]>;
-  /** Every prop's meshes, built from the map's JSON: each carries its prop's index in userData.propIndex. */
-  group: THREE.Group;
   updateProps(props: PropConfig[]): void;
   onUpdate?: () => void;
 }
@@ -47,8 +44,6 @@ export const mapProps: Fixture<'mapProps'> = (site) => {
   const customColliders: Collider[] = [];
   const customDoors: Door[] = [];
   const customInteractables: Interactable[] = [];
-  /** The halos the map's lamps added, taken out again when the props are rebuilt. */
-  const lampHalos: NightParts['halos'] = [];
 
   const wallMat = site.looks.wall;
   const trimMat = site.looks.trim;
@@ -78,11 +73,6 @@ export const mapProps: Fixture<'mapProps'> = (site) => {
     signs.length = 0;
     boards.length = 0;
     customBoards.clear();
-    for (const h of lampHalos) {
-      const i = night.halos.indexOf(h);
-      if (i >= 0) night.halos.splice(i, 1);
-    }
-    lampHalos.length = 0;
 
     // 2. Gong
     const gongProp = props.find((p) => p.kind === 'gong');
@@ -93,12 +83,11 @@ export const mapProps: Fixture<'mapProps'> = (site) => {
     }
 
     // 4. Build props
-    props.forEach((p, index) => {
+    for (const p of props) {
       const x = p.x;
       const z = p.z;
       const y = p.y ?? 0;
       const rotY = p.rotY ?? 0;
-      const first = customGroup.children.length;
 
       switch (p.kind) {
         case 'wall': {
@@ -224,9 +213,7 @@ export const mapProps: Fixture<'mapProps'> = (site) => {
           const lamp = pendant(0.4);
           lamp.position.set(x, (y || 3.2) - 0.4, z);
           customGroup.add(lamp);
-          const halo = { at: new THREE.Vector3(x, (y || 3.2) - 0.45, z), size: 1.3, color: '#ffe08a' };
-          night.halos.push(halo);
-          lampHalos.push(halo);
+          night.halos.push({ at: new THREE.Vector3(x, (y || 3.2) - 0.45, z), size: 1.3, color: '#ffe08a' });
           break;
         }
 
@@ -245,9 +232,7 @@ export const mapProps: Fixture<'mapProps'> = (site) => {
           break;
         }
       }
-      // The map editor drags these around: each prop's own meshes carry its index in the map's props list.
-      for (let i = first; i < customGroup.children.length; i++) customGroup.children[i]!.userData.propIndex = index;
-    });
+    }
   }
 
   // Initial setup if plan has config
@@ -255,7 +240,7 @@ export const mapProps: Fixture<'mapProps'> = (site) => {
     updateProps(site.plan.config.props);
   }
 
-  const view: MapPropsView = { signs, boards, customBoards, group: customGroup, updateProps };
+  const view: MapPropsView = { signs, boards, customBoards, updateProps };
   function doUpdate(props: PropConfig[]) {
     updateProps(props);
     view.onUpdate?.();

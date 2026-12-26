@@ -187,8 +187,6 @@ export type SettingsClientMsg =
   | { t: 'map.set'; map?: string }
   /** Open custom maps directory in system file explorer */
   | { t: 'map.openFolder' }
-  /** Move (or turn) one of the current map's props in its JSON file; the map reloads for everyone. */
-  | { t: 'map.prop.move'; index: number; x: number; z: number; y?: number; rotY?: number }
   /** Workers whose pull request merged go home by themselves (true), or wait to be sent home. */
   | { t: 'leaveOnMerge.set'; on: boolean }
   /** Rewrite one of the office's prompts (admins only); null puts the default back. */

@@ -102,20 +102,6 @@ export const settingsHandlers = {
     if (!ctx.meOf(c.accountId).admin) return ctx.warn(c, 'Only admins can open folders on the server host');
     ctx.maps.openFolder();
   },
-  'map.prop.move'(ctx, c, msg) {
-    const who = c.peer.name;
-    const was = ctx.maps.pick();
-    ctx.maps.reload();
-    if (![msg.x, msg.z].every(Number.isFinite)) return;
-    const err = ctx.maps.moveProp(msg.index, {
-      x: msg.x,
-      z: msg.z,
-      ...(Number.isFinite(msg.y) ? { y: msg.y } : {}),
-      ...(Number.isFinite(msg.rotY) ? { rotY: msg.rotY } : {}),
-    });
-    if (err) return ctx.warn(c, err);
-    mapNews(ctx, was, who);
-  },
   'leaveOnMerge.set'(ctx, c, msg) {
     const who = c.peer.name;
     const on = msg.on === true;
