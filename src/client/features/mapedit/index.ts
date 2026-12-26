@@ -110,6 +110,36 @@ export function installMapEdit(ctx: Ctx) {
     (group()?.children ?? []).filter((o) => o.userData.propIndex === index);
 
   /** Boxes the item `index` under the pointer (or picked) so you can see what you're about to move. */
+  /**
+   * Turns the view to the nearest item to move: you usually arrive facing the elevator, away from
+   * everything the map is made of, and edit mode with nothing in sight looks broken.
+   */
+  function faceNearest(): void {
+    const list = props();
+    if (!list.length) return;
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i]!;
+      const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) return;
+    const p = list[best]!;
+    const yaw = Math.atan2(-(p.x - player.pos.x), -(p.z - player.pos.z));
+    if (player.view === 'first') {
+      player.camYaw = yaw;
+      player.lookPitch = -0.12;
+    } else {
+      player.camYaw = yaw + Math.PI;
+      player.camPitch = 0.35;
+    }
+    player.updateCamera(true);
+  }
+
   /** A box round each of the map's items, rebuilt whenever the props change. */
   function rebuildAll(): void {
     all.clear();
@@ -287,6 +317,7 @@ export function installMapEdit(ctx: Ctx) {
     rebuildAll();
     all.visible = true;
     showOutline(-1);
+    faceNearest();
     toast('🖱️ Yellow boxes are the map’s items: point at one and drag it. Right-drag looks around, Q/E turns, Esc when done', 'info');
     ctx.hint.invalidate();
   }
