@@ -237,9 +237,16 @@ export function installMapEdit(ctx: Ctx) {
     const dx = e.clientX - looking.x;
     const dy = e.clientY - looking.y;
     looking = { x: e.clientX, y: e.clientY };
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y -= dx * 0.005;
-    camera.rotation.x = Math.max(-1.45, Math.min(1.45, camera.rotation.x - dy * 0.005));
+    // The player owns the camera every frame (first person aims from camYaw / lookPitch, third from
+    // camYaw / camPitch): turn those, never camera.rotation directly.
+    if (player.view === 'first') {
+      player.camYaw -= dx * 0.005;
+      player.lookPitch = Math.max(-1.45, Math.min(1.45, player.lookPitch - dy * 0.005));
+    } else {
+      player.camYaw -= dx * 0.005;
+      player.camPitch = Math.max(0.05, Math.min(1.3, player.camPitch + dy * 0.004));
+    }
+    player.updateCamera(true);
   }
 
   function onLookUp(): void {
@@ -347,7 +354,7 @@ export function installMapEdit(ctx: Ctx) {
         hintKey('↑↓←→', 'Nudge'),
         hintKey('Q/E', 'Turn'),
         hintKey('Right-drag', 'Look'),
-        hintKey('Esc', 'Done'),
+        hintKey('Esc / Y', 'Done'),
       ]);
     },
   });
