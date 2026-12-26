@@ -37,12 +37,14 @@ export function installMapEdit(ctx: Ctx) {
   outlineMat.depthTest = false;
   outlineMat.transparent = true;
   outlineMat.opacity = 0.95;
+  outlineMat.fog = false;
+  outline.renderOrder = 10;
   ctx.scene.add(outline);
   /** A dim box round every item the map has, so you know what's there to move from any angle. */
   const all = new THREE.Group();
   all.visible = false;
   ctx.scene.add(all);
-  const dimMat = new THREE.LineBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.4, depthTest: false });
+  const dimMat = new THREE.LineBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.55, depthTest: false, fog: false });
   let selected = -1;
   interface Drag {
     index: number;
@@ -125,6 +127,7 @@ export function installMapEdit(ctx: Ctx) {
       (helper.material as THREE.LineBasicMaterial).dispose();
       helper.material = dimMat;
       helper.raycast = () => {};
+      helper.renderOrder = 9;
       all.add(helper);
     }
   }
